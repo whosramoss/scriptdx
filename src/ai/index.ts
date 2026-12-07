@@ -1,3 +1,4 @@
+export { evaluate } from "./evaluate.js";
 export { lookupModelRate, modelRates } from "./pricing.js";
 export { AgentProviderError } from "./provider-error.js";
 export { createProvider, listProviders, registerProvider } from "./provider.js";
@@ -18,12 +19,14 @@ export type {
   CreateProviderOptions,
 } from "./provider-types.js";
 export type {
+  AgentCheck,
   AgentEvent,
   AgentEventKind,
   AgentOutput,
   AgentOwnOptions,
   AgentPricing,
   AgentSchema,
+  AgentScore,
   AgentSession,
   AgentSessionOptions,
   AgentSummary,

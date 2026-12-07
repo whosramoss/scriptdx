@@ -85,7 +85,23 @@ export type AgentEventKind =
   | "output"
   | "approval"
   | "handoff"
+  | "score"
   | "complete";
+
+/** One local check. `evaluate` does not fetch or read the session. */
+export type AgentCheck =
+  | { name?: string; kind: "includes"; text: string }
+  | { name?: string; kind: "excludes"; text: string }
+  | { name?: string; kind: "json"; schema: AgentSchema }
+  | { name?: string; kind: "maxTokens"; limit: number; usage: TokenUsage };
+
+/** One check result. `value` is from 0 to 1. `name` falls back to `kind`. */
+export type AgentScore = {
+  name: string;
+  kind: AgentCheck["kind"];
+  value: number;
+  detail?: string;
+};
 
 /** One timeline entry. `at` is milliseconds since the agent's first `start`. */
 export type AgentEvent = {
@@ -111,6 +127,7 @@ export type AgentUI = {
     options?: { stream?: boolean },
   ): Promise<AgentModelResult>;
   show(value: AgentOutput): void;
+  score(result: AgentScore): void;
   timeline(): AgentEvent[];
   approve(action: string): Promise<boolean>;
 };

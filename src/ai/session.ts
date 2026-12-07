@@ -20,6 +20,7 @@ import type {
   AgentEventKind,
   AgentOutput,
   AgentOwnOptions,
+  AgentScore,
   AgentSession,
   AgentSessionOptions,
   AgentSummary,
@@ -370,6 +371,19 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
           if (!tty) writeLine(agent, line);
         }
         pushEvent(agent, "output", value.title ?? "output");
+        if (tty) redraw();
+      },
+      score(result: AgentScore): void {
+        const shown = result.value.toFixed(2);
+        const eventDetail = result.detail === undefined ? shown : `${shown} ${result.detail}`;
+        pushEvent(agent, "score", result.name, eventDetail);
+        const rows = [`Score: ${result.name} ${shown}`];
+        if (result.detail !== undefined) rows.push(`  ${result.detail}`);
+        for (const line of rows) {
+          if (agent.live !== undefined) agent.aside.push(line);
+          else agent.lines.push(line);
+          if (!tty) writeLine(agent, line);
+        }
         if (tty) redraw();
       },
       timeline(): AgentEvent[] {
