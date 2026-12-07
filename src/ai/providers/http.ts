@@ -1,5 +1,9 @@
 import { AgentProviderError, scrubProviderError } from "../provider-error.js";
 
+const PROVIDER_BYTE_LIMIT = 5 * 1024 * 1024;
+const PROVIDER_TIMEOUT_MS = 60_000;
+const PROVIDER_LIMIT_MESSAGE = "Provider response exceeds 5242880 bytes.";
+
 export type ProviderCall = {
   url: string;
   headers: Record<string, string>;
@@ -10,20 +14,26 @@ export type ProviderCall = {
 };
 
 export async function postJson(call: ProviderCall): Promise<Response> {
-  if (call.signal?.aborted) throw new AgentProviderError("aborted");
+  const signal = call.signal ?? AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
+  if (signal.aborted) throw new AgentProviderError("aborted");
   let response: Response;
   try {
     response = await call.fetchImpl(call.url, {
       method: "POST",
       headers: { "content-type": "application/json", ...call.headers },
       body: JSON.stringify(call.body),
-      signal: call.signal,
+      signal,
     });
   } catch (error) {
     throw scrubProviderError(error, call.apiKey);
   }
   if (!response.ok) {
     throw new AgentProviderError(`Provider request failed (${response.status}).`, response.status);
+  }
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > PROVIDER_BYTE_LIMIT) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new AgentProviderError(PROVIDER_LIMIT_MESSAGE);
   }
   return response;
 }
@@ -88,12 +98,18 @@ async function* readText(response: Response, apiKey?: string): AsyncGenerator<st
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  let received = 0;
   try {
     while (true) {
       const step = await reader.read();
       if (step.done) break;
       const bytes: unknown = step.value;
       if (!(bytes instanceof Uint8Array)) continue;
+      received += bytes.byteLength;
+      if (received > PROVIDER_BYTE_LIMIT) {
+        await reader.cancel().catch(() => undefined);
+        throw new AgentProviderError(PROVIDER_LIMIT_MESSAGE);
+      }
       yield decoder.decode(bytes, { stream: true });
     }
     const end = decoder.decode();

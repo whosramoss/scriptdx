@@ -9,7 +9,7 @@ export class AgentProviderError extends Error {
 }
 
 export function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError";
+  return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
 
 export function scrubProviderError(error: unknown, apiKey: string | undefined): AgentProviderError {
