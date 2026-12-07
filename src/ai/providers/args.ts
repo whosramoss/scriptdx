@@ -1,4 +1,3 @@
-/** Parse a tool-argument payload. Invalid JSON stays a string and does not throw. */
 export function parseToolArgs(value: unknown): unknown {
   if (typeof value !== "string") return value;
   try {

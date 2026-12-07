@@ -58,7 +58,6 @@ type HandoffSink = {
 
 const handoffSinks = new WeakMap<AgentUI, HandoffSink>();
 
-/** Record one passage on both timelines and paint the arrow on the source block. */
 export function recordAgentHandoff(from: AgentUI, to: AgentUI, reason?: string): void {
   const source = handoffSinks.get(from);
   const target = handoffSinks.get(to);

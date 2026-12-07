@@ -17,7 +17,6 @@ export function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
 
-/** Three-line default banner. Only the `✦` glyph is colored. */
 export function formatHeader(name: string, toolCount: number): string[] {
   return [
     `${glyph("✦", "lightCyan")} SCRIPTDX AI`,

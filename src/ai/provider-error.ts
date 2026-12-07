@@ -1,4 +1,3 @@
-/** Failure from a model provider. `message` never includes the API key or auth headers. */
 export class AgentProviderError extends Error {
   readonly status: number | undefined;
 
@@ -13,7 +12,6 @@ export function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
 }
 
-/** Drop the key and auth header names before the error reaches the host. */
 export function scrubProviderError(error: unknown, apiKey: string | undefined): AgentProviderError {
   if (error instanceof AgentProviderError) return error;
   if (isAbortError(error)) return new AgentProviderError("aborted");

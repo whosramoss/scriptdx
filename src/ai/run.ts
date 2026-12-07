@@ -4,7 +4,6 @@ import type { TokenUsage } from "./types.js";
 export type ProviderRunHandlers = {
   provider: AgentProvider;
   request: AgentModelRequest;
-  /** When false, text is kept until the provider stream ends, then painted once. */
   paintEach: boolean;
   ensureStarted(): void;
   write(chunk: string): void;
@@ -14,7 +13,6 @@ export type ProviderRunHandlers = {
   complete(tokens: TokenUsage): void;
 };
 
-/** Paint one provider stream into the agent block. Does not run tools or call `provider.complete`. */
 export async function paintProviderRun(input: ProviderRunHandlers): Promise<AgentModelResult> {
   input.ensureStarted();
   let text = "";

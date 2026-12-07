@@ -36,7 +36,6 @@ for (const adapter of [
   adapters.set(adapter.name, adapter);
 }
 
-/** Store an adapter by name. The same name replaces the previous adapter, including a built-in. */
 export function registerProvider(adapter: AgentProviderAdapter): void {
   if (isBuiltinName(adapter.name)) {
     if (matchesOriginal(adapter)) replacedBuiltins.delete(adapter.name);
@@ -47,13 +46,11 @@ export function registerProvider(adapter: AgentProviderAdapter): void {
   adapters.set(adapter.name, adapter);
 }
 
-/** Built-ins that were not replaced, then other names in registration order. */
 export function listProviders(): readonly string[] {
   const head = builtinNames.filter((name) => adapters.has(name) && !replacedBuiltins.has(name));
   return [...head, ...customOrder];
 }
 
-/** Build a fetch client. Unknown names and missing cloud keys throw before any request. */
 export function createProvider(options: CreateProviderOptions): AgentProvider {
   const adapter = adapters.get(options.provider);
   if (adapter === undefined) {

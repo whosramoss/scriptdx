@@ -1,6 +1,5 @@
 import type { AgentCheck, AgentScore } from "./types.js";
 
-/** Score `output` with local checks. Case-sensitive. Does not fetch or read a session. */
 export function evaluate(output: string, checks: AgentCheck[]): AgentScore[] {
   return checks.map((check) => scoreCheck(output, check));
 }

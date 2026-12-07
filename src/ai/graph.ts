@@ -28,7 +28,6 @@ export class AgentGraphError extends Error {
   }
 }
 
-/** Nodes and edges over one session. The graph does not choose a model, fetch, or run tools. */
 export function createAgentGraph(session: AgentSession, options?: { maxHandoffs?: number }): AgentGraph {
   const maxHandoffs = options?.maxHandoffs ?? 8;
   const nodes = new Map<string, AgentNode>();
