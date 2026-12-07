@@ -26,6 +26,16 @@
         "types": "./dist/font.d.cts",
         "default": "./dist/font.cjs"
       }
+    },
+    "./ai": {
+      "import": {
+        "types": "./dist/ai.d.ts",
+        "default": "./dist/ai.js"
+      },
+      "require": {
+        "types": "./dist/ai.d.cts",
+        "default": "./dist/ai.cjs"
+      }
     }
   },
   "files": [

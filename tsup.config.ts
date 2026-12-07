@@ -4,6 +4,7 @@ export default defineConfig({
   entry: {
     index: "src/index.ts",
     font: "src/font/index.ts",
+    ai: "src/ai/index.ts",
   },
   format: ["cjs", "esm"],
   dts: true,

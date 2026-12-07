@@ -1,0 +1,330 @@
+import { createInterface } from "node:readline/promises";
+import { highlightJson } from "../json.js";
+import { getOutputStream } from "../output.js";
+import { showTable } from "../table.js";
+import {
+  formatArgLines,
+  formatCount,
+  formatHeader,
+  formatTokenBlock,
+  glyph,
+  isReadTty,
+  isWriteTty,
+  stringifyCell,
+} from "./render.js";
+import type {
+  AgentEvent,
+  AgentEventKind,
+  AgentOutput,
+  AgentSession,
+  AgentSessionOptions,
+  AgentSummary,
+  AgentUI,
+  AgentUIOptions,
+  ToolStatus,
+  ToolUpdate,
+} from "./types.js";
+
+type AgentRecord = {
+  name: string;
+  startedAt: number;
+  closed: boolean;
+  headerWritten: boolean;
+  live: string | undefined;
+  lines: string[];
+  response: string;
+  pendingStream: string;
+  events: AgentEvent[];
+  tools: Map<string, { status: ToolStatus; args?: unknown; result?: string }>;
+};
+
+function nowMs(): number {
+  return Date.now();
+}
+
+export function createAgentSession(options: AgentSessionOptions = {}): AgentSession {
+  const stream = getOutputStream(options, process.stdout);
+  const tty = isWriteTty(stream);
+  const theme = options.theme ?? "default";
+  const agents = new Map<string, AgentRecord>();
+  const order: string[] = [];
+  let painted = 0;
+  let approving = false;
+
+  function record(name: string): AgentRecord {
+    const existing = agents.get(name);
+    if (existing) return existing;
+    const created: AgentRecord = {
+      name,
+      startedAt: 0,
+      closed: false,
+      headerWritten: false,
+      live: undefined,
+      lines: [],
+      response: "",
+      pendingStream: "",
+      events: [],
+      tools: new Map(),
+    };
+    agents.set(name, created);
+    order.push(name);
+    return created;
+  }
+
+  function at(agent: AgentRecord): number {
+    if (agent.startedAt === 0) agent.startedAt = nowMs();
+    return nowMs() - agent.startedAt;
+  }
+
+  function pushEvent(
+    agent: AgentRecord,
+    kind: AgentEventKind,
+    label: string,
+    detail?: string,
+  ): void {
+    agent.events.push({ at: at(agent), agent: agent.name, kind, label, detail });
+  }
+
+  function prefix(agent: AgentRecord, text: string): string {
+    return order.length > 1 ? `${agent.name} ${text}` : text;
+  }
+
+  function writeRaw(text: string): void {
+    stream.write(`${text}\n`);
+  }
+
+  function writeLine(agent: AgentRecord, text: string): void {
+    writeRaw(prefix(agent, text));
+  }
+
+  function bannerLines(agent: AgentRecord): string[] | undefined {
+    if (theme === "minimal") return undefined;
+    return formatHeader(agent.name, agent.tools.size);
+  }
+
+  function liveLine(agent: AgentRecord): string | undefined {
+    if (agent.live === undefined) return undefined;
+    return `${glyph("⟳", "lightCyan")} ${agent.live}`;
+  }
+
+  function doneLine(text: string, failed = false): string {
+    const mark = failed ? glyph("✖", "lightRed") : glyph("✓", "lightGreen");
+    return `${mark} ${text}`;
+  }
+
+  function blockLines(agent: AgentRecord): string[] {
+    const out: string[] = [];
+    const banner = bannerLines(agent);
+    if (banner !== undefined) {
+      out.push(...banner);
+      out.push("");
+    }
+    out.push(...agent.lines);
+    const live = liveLine(agent);
+    if (live !== undefined) out.push(live);
+    for (const tool of agent.tools.values()) {
+      if (tool.status === "running") out.push(...formatArgLines(tool.args));
+    }
+    if (agent.response.length > 0) out.push(agent.response);
+    return out;
+  }
+
+  function redraw(): void {
+    if (approving) return;
+    if (!tty) return;
+    if (painted > 0) {
+      stream.write(`\x1b[${String(painted)}A\x1b[J`);
+    }
+    const rows: string[] = [];
+    for (const name of order) {
+      const agent = agents.get(name);
+      if (!agent) continue;
+      rows.push(...blockLines(agent));
+    }
+    if (rows.length > 0) stream.write(`${rows.join("\n")}\n`);
+    painted = rows.length;
+  }
+
+  function finishLive(agent: AgentRecord, failed = false): void {
+    if (agent.live === undefined) return;
+    const line = doneLine(agent.live, failed);
+    agent.lines.push(line);
+    if (!tty) writeLine(agent, line);
+    agent.live = undefined;
+  }
+
+  function setLive(agent: AgentRecord, message: string): void {
+    agent.live = message;
+    if (tty) {
+      redraw();
+      return;
+    }
+    writeLine(agent, `${glyph("⟳", "lightCyan")} ${message}`);
+  }
+
+  function ensureHeader(agent: AgentRecord): void {
+    if (agent.headerWritten || theme === "minimal") {
+      agent.headerWritten = true;
+      return;
+    }
+    agent.headerWritten = true;
+    if (tty) return;
+    const banner = bannerLines(agent);
+    if (banner === undefined) return;
+    for (const line of banner) writeRaw(line);
+  }
+
+  function noteToolCount(agent: AgentRecord): void {
+    if (tty || theme === "minimal" || !agent.headerWritten) return;
+    writeRaw(`Tools: ${formatCount(agent.tools.size)}`);
+  }
+
+  function bind(name: string): AgentUI {
+    const agent = record(name);
+
+    return {
+      start(message: string): void {
+        ensureHeader(agent);
+        pushEvent(agent, "start", message);
+        setLive(agent, message);
+      },
+      progress(message: string): void {
+        finishLive(agent);
+        pushEvent(agent, "progress", message);
+        setLive(agent, message);
+      },
+      complete(summary?: AgentSummary): void {
+        finishLive(agent);
+        agent.closed = true;
+        if (summary?.tokens) {
+          for (const line of formatTokenBlock(summary.tokens, options.pricing)) {
+            agent.lines.push(line);
+            if (!tty) writeLine(agent, line);
+          }
+        }
+        pushEvent(agent, "complete", name);
+        if (tty) redraw();
+      },
+      tool(toolName: string, update: ToolUpdate): void {
+        const isNewName = !agent.tools.has(toolName);
+        agent.tools.set(toolName, update);
+        if (isNewName) noteToolCount(agent);
+        if (update.status === "running") {
+          finishLive(agent);
+          const label = `Calling tool: ${toolName}`;
+          pushEvent(agent, "tool", toolName, update.status);
+          setLive(agent, label);
+          if (!tty) {
+            for (const line of formatArgLines(update.args)) writeLine(agent, line);
+          }
+          return;
+        }
+        const failed = update.status === "failed";
+        finishLive(agent, failed);
+        const line = doneLine(toolName, failed);
+        agent.lines.push(line);
+        const detail = `${update.status}${update.result === undefined ? "" : ` ${update.result}`}`;
+        pushEvent(agent, "tool", toolName, detail);
+        if (!tty) writeLine(agent, line);
+        if (update.result !== undefined) {
+          const resultLine = `  ${update.result}`;
+          agent.lines.push(resultLine);
+          if (!tty) writeLine(agent, resultLine);
+        }
+        if (tty) redraw();
+      },
+      write(chunk: string): void {
+        agent.response += chunk;
+        if (tty) redraw();
+      },
+      async stream(chunks: AsyncIterable<string>): Promise<void> {
+        agent.pendingStream = "";
+        for await (const chunk of chunks) {
+          agent.pendingStream += chunk;
+          if (tty) {
+            agent.response += chunk;
+            redraw();
+          }
+        }
+        if (!tty) {
+          agent.response += agent.pendingStream;
+          if (agent.pendingStream.length > 0) writeLine(agent, agent.pendingStream);
+        }
+        pushEvent(agent, "stream", agent.pendingStream);
+        agent.pendingStream = "";
+      },
+      show(value: AgentOutput): void {
+        const parts: string[] = [];
+        if (value.title !== undefined) parts.push(value.title);
+        if (value.json !== undefined) parts.push(highlightJson(value.json));
+        if (value.schema !== undefined) {
+          parts.push(
+            showTable(
+              ["Field", "Type", "Required"],
+              value.schema.fields.map((field) => [
+                field.name,
+                field.type,
+                field.required === true ? "true" : "false",
+              ]),
+              { columnWidth: "auto" },
+            ),
+          );
+        }
+        if (value.table !== undefined) {
+          parts.push(
+            showTable(
+              value.table.header,
+              value.table.rows.map((row) => row.map(stringifyCell)),
+              { columnWidth: "auto" },
+            ),
+          );
+        }
+        const body = parts.join("\n");
+        for (const line of body.split("\n")) {
+          agent.lines.push(line);
+          if (!tty) writeLine(agent, line);
+        }
+        pushEvent(agent, "output", value.title ?? "output");
+        if (tty) redraw();
+      },
+      timeline(): AgentEvent[] {
+        return agent.events.slice();
+      },
+      async approve(action: string): Promise<boolean> {
+        const prompt = `? ${action} [y/n]`;
+        agent.lines.push(prompt);
+        if (tty) {
+          approving = true;
+          redraw();
+        } else {
+          writeLine(agent, prompt);
+        }
+        const input = options.input ?? process.stdin;
+        let allowed = false;
+        if (isReadTty(input)) {
+          const rl = createInterface({ input, crlfDelay: Infinity });
+          try {
+            const answer = (await rl.question("")).trim().toLowerCase();
+            allowed = answer === "y" || answer === "yes";
+          } finally {
+            rl.close();
+          }
+        }
+        pushEvent(agent, "approval", action, String(allowed));
+        approving = false;
+        if (tty) redraw();
+        return allowed;
+      },
+    };
+  }
+
+  return {
+    agent(name: string): AgentUI {
+      return bind(name);
+    },
+  };
+}
+
+export function createAgentUI(options: AgentUIOptions): AgentUI {
+  return createAgentSession(options).agent(options.name);
+}
