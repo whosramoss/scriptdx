@@ -139,6 +139,34 @@ describe("agent.run", () => {
     ]);
   });
 
+  it("paints a tool name without terminal escapes and keeps the colored banner", async () => {
+    setColorEnabled(true);
+    const chunks: string[] = [];
+    const agent = createAgentUI({
+      name: "Documentation Agent",
+      stream: mockStream(chunks, true),
+    });
+    const name = "\u001b[2Aforjado\u001b]0;x\u0007";
+    const body = `data: ${JSON.stringify({
+      choices: [{ delta: { tool_calls: [{ index: 0, function: { name, arguments: "{}" } }] } }],
+    })}\n\ndata: [DONE]\n\n`;
+    const provider = createProvider({
+      provider: "openai",
+      model: "gpt-4o",
+      apiKey: "secret-key",
+      fetch: () => Promise.resolve(new Response(body, { status: 200 })),
+    });
+    const result = await agent.run(provider, { messages: [{ role: "user", content: "hi" }] });
+    const frame = chunks.at(-1) ?? "";
+    const lines = frame.split("\n");
+    expect(lines[0]).toBe("\u001b[1;36m✦\u001b[0m SCRIPTDX AI");
+    expect(frame).toContain("Calling tool: forjado");
+    expect(frame).not.toContain("\u001b[2A");
+    expect(frame).not.toContain("\u001b]0;");
+    expect(result.toolCalls).toEqual([{ name, args: {} }]);
+    expect(agent.timeline().find((event) => event.kind === "tool")?.label).toBe(name);
+  });
+
   it("paints a tool call as running and does not run it", async () => {
     setColorEnabled(false);
     const chunks: string[] = [];

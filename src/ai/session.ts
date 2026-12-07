@@ -260,12 +260,13 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         if (tty) redraw();
       },
       tool(toolName: string, update: ToolUpdate): void {
+        const safeName = stripTerminalControls(toolName);
         const isNewName = !agent.tools.has(toolName);
         agent.tools.set(toolName, update);
         if (isNewName) noteToolCount(agent);
         if (update.status === "running") {
           finishLive(agent);
-          const label = `Calling tool: ${toolName}`;
+          const label = `Calling tool: ${safeName}`;
           pushEvent(agent, "tool", toolName, update.status);
           setLive(agent, label);
           if (!tty) {
@@ -275,7 +276,7 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         }
         const failed = update.status === "failed";
         finishLive(agent, failed);
-        const line = doneLine(toolName, failed);
+        const line = doneLine(safeName, failed);
         agent.lines.push(line);
         const detail = `${update.status}${update.result === undefined ? "" : ` ${update.result}`}`;
         pushEvent(agent, "tool", toolName, detail);
