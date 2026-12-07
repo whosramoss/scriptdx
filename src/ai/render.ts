@@ -40,15 +40,23 @@ export function formatTokenBlock(tokens: TokenUsage, pricing?: AgentPricing): st
   return lines;
 }
 
+export function stripTerminalControls(value: string): string {
+  const esc = "\u001b";
+  return value
+    .replace(new RegExp(`${esc}\\][^\\x07\\x1b]*(?:\\x07|${esc}\\\\)`, "g"), "")
+    .replace(new RegExp(`${esc}\\[[0-9;?]*[ -/]*[@-~]`, "g"), "")
+    .replace(new RegExp(esc, "g"), "");
+}
+
 export function formatArgLines(args: unknown): string[] {
   if (args === undefined) return [];
   if (args !== null && typeof args === "object" && !Array.isArray(args)) {
     return Object.entries(args as Record<string, unknown>).map(([key, value]) => {
       const printed = typeof value === "string" ? value : JSON.stringify(value);
-      return `  ${key}: ${printed}`;
+      return stripTerminalControls(`  ${key}: ${printed}`);
     });
   }
-  return [`  ${typeof args === "string" ? args : JSON.stringify(args)}`];
+  return [stripTerminalControls(`  ${typeof args === "string" ? args : JSON.stringify(args)}`)];
 }
 
 export function stringifyCell(value: unknown): string {

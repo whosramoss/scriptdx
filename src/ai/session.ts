@@ -11,6 +11,7 @@ import {
   formatHeader,
   formatTokenBlock,
   glyph,
+  stripTerminalControls,
   isReadTty,
   isWriteTty,
   stringifyCell,
@@ -238,7 +239,7 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         if (text.length === 0) return;
         pushEvent(agent, "reasoning", "reasoning", text);
         for (const part of text.split("\n")) {
-          const line = `${glyph("·", "lightCyan")} ${part}`;
+          const line = `${glyph("·", "lightCyan")} ${stripTerminalControls(part)}`;
           if (agent.live !== undefined) agent.aside.push(line);
           else agent.lines.push(line);
           if (!tty) writeLine(agent, line);
@@ -280,22 +281,23 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         pushEvent(agent, "tool", toolName, detail);
         if (!tty) writeLine(agent, line);
         if (update.result !== undefined) {
-          const resultLine = `  ${update.result}`;
+          const resultLine = `  ${stripTerminalControls(update.result)}`;
           agent.lines.push(resultLine);
           if (!tty) writeLine(agent, resultLine);
         }
         if (tty) redraw();
       },
       write(chunk: string): void {
-        agent.response += chunk;
+        agent.response += stripTerminalControls(chunk);
         if (tty) redraw();
       },
       async stream(chunks: AsyncIterable<string>): Promise<void> {
         agent.pendingStream = "";
         for await (const chunk of chunks) {
-          agent.pendingStream += chunk;
+          const text = stripTerminalControls(chunk);
+          agent.pendingStream += text;
           if (tty) {
-            agent.response += chunk;
+            agent.response += text;
             redraw();
           }
         }
@@ -322,10 +324,11 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
             ui.write(chunk);
           },
           flush(text: string) {
-            if (text.length === 0) return;
-            agent.response += text;
+            const clean = stripTerminalControls(text);
+            if (clean.length === 0) return;
+            agent.response += clean;
             if (tty) redraw();
-            else writeLine(agent, text);
+            else writeLine(agent, clean);
           },
           reason(text: string) {
             ui.reason(text);
