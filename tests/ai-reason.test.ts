@@ -75,7 +75,7 @@ describe("model reasoning", () => {
     agent.write("final answer");
 
     expect(text([chunks.at(-1) ?? ""])).toBe(
-      ["· The README has no architecture section.", "⟳ Analyzing repository", "final answer", ""].join("\n"),
+      ["⟳ Analyzing repository", "· The README has no architecture section.", "final answer", ""].join("\n"),
     );
     expect(agent.timeline().map((event) => event.kind)).toEqual(["start", "reasoning"]);
   });

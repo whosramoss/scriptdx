@@ -1,3 +1,5 @@
+import type { AgentModelRequest, AgentModelResult, AgentProvider } from "./provider-types.js";
+
 /** Theme for one agent block. `"minimal"` omits the runtime banner. */
 export type AgentThemeName = "default" | "minimal";
 
@@ -102,6 +104,11 @@ export type AgentUI = {
   tool(name: string, update: ToolUpdate): void;
   write(chunk: string): void;
   stream(chunks: AsyncIterable<string>): Promise<void>;
+  run(
+    provider: AgentProvider,
+    request: AgentModelRequest,
+    options?: { stream?: boolean },
+  ): Promise<AgentModelResult>;
   show(value: AgentOutput): void;
   timeline(): AgentEvent[];
   approve(action: string): Promise<boolean>;

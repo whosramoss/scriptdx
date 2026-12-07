@@ -3,6 +3,8 @@ import { highlightJson } from "../json.js";
 import { getOutputStream } from "../output.js";
 import { showTable } from "../table.js";
 import { resolveAgentPricing } from "./pricing.js";
+import type { AgentModelRequest, AgentModelResult, AgentProvider } from "./provider-types.js";
+import { paintProviderRun } from "./run.js";
 import {
   formatArgLines,
   formatCount,
@@ -32,9 +34,12 @@ type AgentRecord = {
   startedAt: number;
   closed: boolean;
   headerWritten: boolean;
+  started: boolean;
   live: string | undefined;
   lines: string[];
+  aside: string[];
   response: string;
+  footer: string[];
   pendingStream: string;
   events: AgentEvent[];
   tools: Map<string, { status: ToolStatus; args?: unknown; result?: string }>;
@@ -61,9 +66,12 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
       startedAt: 0,
       closed: false,
       headerWritten: false,
+      started: false,
       live: undefined,
       lines: [],
+      aside: [],
       response: "",
+      footer: [],
       pendingStream: "",
       events: [],
       tools: new Map(),
@@ -124,10 +132,12 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
     out.push(...agent.lines);
     const live = liveLine(agent);
     if (live !== undefined) out.push(live);
+    out.push(...agent.aside);
     for (const tool of agent.tools.values()) {
       if (tool.status === "running") out.push(...formatArgLines(tool.args));
     }
     if (agent.response.length > 0) out.push(agent.response);
+    out.push(...agent.footer);
     return out;
   }
 
@@ -153,6 +163,10 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
     agent.lines.push(line);
     if (!tty) writeLine(agent, line);
     agent.live = undefined;
+    if (agent.aside.length > 0) {
+      agent.lines.push(...agent.aside);
+      agent.aside = [];
+    }
   }
 
   function setLive(agent: AgentRecord, message: string): void {
@@ -181,11 +195,12 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
     writeRaw(`Tools: ${formatCount(agent.tools.size)}`);
   }
 
-  function bind(name: string, own?: AgentOwnOptions): AgentUI {
+    function bind(name: string, own?: AgentOwnOptions): AgentUI {
     const agent = record(name);
 
-    return {
+    const ui: AgentUI = {
       start(message: string): void {
+        agent.started = true;
         ensureHeader(agent);
         pushEvent(agent, "start", message);
         setLive(agent, message);
@@ -200,7 +215,8 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         pushEvent(agent, "reasoning", "reasoning", text);
         for (const part of text.split("\n")) {
           const line = `${glyph("·", "lightCyan")} ${part}`;
-          agent.lines.push(line);
+          if (agent.live !== undefined) agent.aside.push(line);
+          else agent.lines.push(line);
           if (!tty) writeLine(agent, line);
         }
         if (tty) redraw();
@@ -211,7 +227,7 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         if (summary?.tokens) {
           const pricing = resolveAgentPricing(options, own);
           for (const line of formatTokenBlock(summary.tokens, pricing)) {
-            agent.lines.push(line);
+            agent.footer.push(line);
             if (!tty) writeLine(agent, line);
           }
         }
@@ -265,6 +281,38 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         }
         pushEvent(agent, "stream", agent.pendingStream);
         agent.pendingStream = "";
+      },
+      run(
+        provider: AgentProvider,
+        request: AgentModelRequest,
+        runOptions?: { stream?: boolean },
+      ): Promise<AgentModelResult> {
+        return paintProviderRun({
+          provider,
+          request,
+          paintEach: runOptions?.stream !== false && tty,
+          ensureStarted() {
+            if (!agent.started && agent.live === undefined) ui.start(`Running ${provider.model}`);
+          },
+          write(chunk: string) {
+            ui.write(chunk);
+          },
+          flush(text: string) {
+            if (text.length === 0) return;
+            agent.response += text;
+            if (tty) redraw();
+            else writeLine(agent, text);
+          },
+          reason(text: string) {
+            ui.reason(text);
+          },
+          tool(name: string, args: unknown) {
+            ui.tool(name, { status: "running", args });
+          },
+          complete(tokens) {
+            ui.complete({ tokens });
+          },
+        });
       },
       show(value: AgentOutput): void {
         const parts: string[] = [];
@@ -329,6 +377,7 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         return allowed;
       },
     };
+    return ui;
   }
 
   return {
