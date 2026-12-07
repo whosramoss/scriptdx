@@ -12,6 +12,88 @@ The script starts an interactive terminal menu and lets you run one scenario at 
 
 ## How to use scriptdx with examples
 
+### Agent runtime
+
+`scriptdx/ai` paints the agent block. This scenario does not call a provider on the network: `fetch` returns a fixed SSE body. `approve` is not in the menu, because a real TTY would wait for `y` or `n`.
+
+```ts
+import { logSuccess } from "../src/index";
+import {
+  createAgentGraph,
+  createAgentSession,
+  createAgentUI,
+  createProvider,
+  evaluate,
+} from "scriptdx/ai";
+
+const agent = createAgentUI({
+  name: "Documentation Agent",
+  model: "claude-sonnet",
+});
+
+agent.start("Analyzing repository");
+agent.tool("file_search", { status: "running", args: { query: "auth" } });
+agent.tool("file_search", { status: "completed", result: "12 files found" });
+agent.reason("The README has no architecture section.");
+agent.complete({ tokens: { input: 1200, output: 840 } });
+
+const scores = evaluate("The retry helper backs off.", [
+  { kind: "includes", text: "retry" },
+]);
+for (const score of scores) agent.score(score);
+
+const body = [
+  `data: ${JSON.stringify({
+    choices: [{ delta: { content: "The retry helper backs off." } }],
+  })}`,
+  "",
+  `data: ${JSON.stringify({ usage: { prompt_tokens: 1200, completion_tokens: 840 } })}`,
+  "",
+  "data: [DONE]",
+  "",
+].join("\n");
+
+const result = await createAgentUI({
+  name: "Documentation Agent",
+  model: "gpt-4o",
+}).run(
+  createProvider({
+    provider: "openai",
+    model: "gpt-4o",
+    apiKey: "tutorial-key",
+    fetch: () => Promise.resolve(new Response(body, { status: 200 })),
+  }),
+  { messages: [{ role: "user", content: "Describe the retry helper" }] },
+);
+logSuccess(result.text);
+
+const session = createAgentSession({ theme: "minimal" });
+const graph = createAgentGraph(session);
+graph.add({
+  name: "Documentation Agent",
+  run(value, block) {
+    block.start(value);
+    block.complete();
+    return Promise.resolve({
+      output: value,
+      handoff: { to: "Test Agent", input: value, reason: "docs ready" },
+    });
+  },
+});
+graph.add({
+  name: "Test Agent",
+  run(value, block) {
+    block.start(value);
+    block.complete();
+    return Promise.resolve(value);
+  },
+});
+graph.edge("Documentation Agent", "Test Agent");
+await graph.run("Documentation Agent", "Describe the retry helper");
+```
+
+The default theme opens with `✦ SCRIPTDX AI`, `Agent: Documentation Agent`, and `Tools: N`. `claude-sonnet` with 1,200 and 840 tokens prints `Tokens: 2,040` and `Cost: USD 0.0162`. `theme: "minimal"` omits the banner. The full reference is [ai.md](./ai.md).
+
 ### Logger
 
 ```ts

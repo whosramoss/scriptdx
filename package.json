@@ -1,7 +1,7 @@
 {
   "name": "scriptdx",
-  "version": "2.0.0",
-  "description": "A terminal toolkit for colorful logs, loading effects, tables, retries, and developer-friendly CLI output.",
+  "version": "2.1.0",
+  "description": "AI Agent Runtime Experience for the terminal.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -26,6 +26,16 @@
         "types": "./dist/font.d.cts",
         "default": "./dist/font.cjs"
       }
+    },
+    "./ai": {
+      "import": {
+        "types": "./dist/ai.d.ts",
+        "default": "./dist/ai.js"
+      },
+      "require": {
+        "types": "./dist/ai.d.cts",
+        "default": "./dist/ai.cjs"
+      }
     }
   },
   "files": [
@@ -44,7 +54,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "validate": "npm run typecheck && npm run lint && npm run test",
-    "tutorial": "npm run validate && npx tsx docs/example.ts"
+    "tutorial": "npm run validate && npm run build && npx tsx docs/example.ts"
   },
   "keywords": [
     "ansi",
@@ -71,9 +81,10 @@
     "@eslint/js": "^9.15.0",
     "@types/node": "^22.10.1",
     "eslint": "^9.15.0",
-    "tsup": "^8.3.5",
+    "tsup": "^9.0.0",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.16.0",
-    "vitest": "^2.1.6"
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

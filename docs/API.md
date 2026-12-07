@@ -1,9 +1,10 @@
 # scriptdx API Reference
 
-Terminal toolkit for colorful logs, loading effects, tables, steps, and CLI output. Logger, loading, and menu helpers write to `process.stdout` by default. `createSpinner` and the `runStep` spinner write to `process.stderr` unless a `stream` is provided. Pass `{ stream }` to redirect any of these writers.
+Terminal toolkit for colorful logs, loading effects, tables, steps, and CLI output, plus an opt-in agent runtime on `scriptdx/ai`. Logger, loading, and menu helpers write to `process.stdout` by default. `createSpinner` and the `runStep` spinner write to `process.stderr` unless a `stream` is provided. Pass `{ stream }` to redirect any of these writers.
 
 ```ts
 import { logSuccess, runStep, showTable } from "scriptdx";
+import { createAgentUI } from "scriptdx/ai";
 ```
 
 Requires **Node.js 18+**. See [README.md](https://github.com/whosramoss/scriptdx/blob/main/docs/README.md) for runnable examples.
@@ -283,6 +284,10 @@ Prints `showScriptTitle` to stdout.
 
 ---
 
+## AI runtime
+
+The agent block, providers, graph, and `evaluate` are documented in [ai.md](./ai.md). Import them from `scriptdx/ai`. The main entry does not reexport them. The tutorial paints this with an injected `fetch` (`npm run tutorial`, “View Agent Runtime”).
+
 ## Types exported
 
 - `LoggerColor` — keyof `styles`
@@ -309,3 +314,4 @@ Prints `showScriptTitle` to stdout.
 - `ToolValidationResult`
 - `LoadingOptions`, `LinearLoadingOptions`
 - `Platform`
+- From `scriptdx/ai`: `AgentUI`, `AgentSession`, `AgentEvent`, `AgentEventKind`, `AgentOutput`, `AgentSchema`, `AgentCheck`, `AgentScore`, `AgentPricing`, `ModelRate`, `TokenUsage`, `ToolUpdate`, `ToolStatus`, `AgentProvider`, `AgentProviderAdapter`, `AgentModelRequest`, `AgentModelResult`, `AgentModelChunk`, `AgentMessage`, `AgentToolCall`, `AgentToolSpec`, `CreateProviderOptions`, `AgentGraph`, `AgentNode`, `AgentHandoff`, `AgentProviderError`, `AgentGraphError`

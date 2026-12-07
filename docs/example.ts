@@ -2,6 +2,7 @@ import { logError, logQuestion, logSection, logSuccess, logWarning, runMenuByInd
 import { showScriptTitle } from "../src/font/index";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import { runAgentExample } from "./ai-scenario";
 import {
   runDiffRetryExample,
   runFormatExample,
@@ -22,6 +23,7 @@ async function runMenuDemo(): Promise<void> {
   );
 
   const menuItems = [
+    { label: "View Agent Runtime", run: runAgentExample },
     { label: "View System", run: runSystemExample },
     { label: "View Logs Functions", run: runLogsExample },
     { label: "View Table Functions", run: runTableExample },

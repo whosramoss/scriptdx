@@ -13,7 +13,12 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "scriptdx": ["./src/index.ts"],
+      "scriptdx/ai": ["./src/ai/index.ts"],
+      "scriptdx/font": ["./src/font/index.ts"]
+    }
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "docs/**/*.ts", "*.config.ts", "eslint.config.js"],
   "exclude": ["node_modules", "dist"]
