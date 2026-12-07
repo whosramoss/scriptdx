@@ -1,38 +1,57 @@
 import { AgentProviderError } from "./provider-error.js";
 import type {
   AgentModelChunk,
+  AgentModelRequest,
   AgentModelResult,
   AgentProvider,
+  AgentProviderAdapter,
+  AgentProviderContext,
   CreateProviderOptions,
 } from "./provider-types.js";
 import type { TokenUsage } from "./types.js";
 import { anthropicStream } from "./providers/anthropic.js";
-import type { ProviderContext } from "./providers/context.js";
 import { geminiStream } from "./providers/gemini.js";
 import { ollamaStream } from "./providers/ollama.js";
 import { openAiStream } from "./providers/openai.js";
-import type { AgentModelRequest } from "./provider-types.js";
 
-type ProviderAdapter = {
-  name: string;
-  defaultBaseUrl: string;
-  requiresKey: boolean;
-  stream(request: AgentModelRequest, context: ProviderContext): AsyncIterable<AgentModelChunk>;
-};
+const builtinNames = ["openai", "anthropic", "gemini", "ollama"] as const;
 
-const adapters = new Map<string, ProviderAdapter>(
-  (
-    [
-      ["openai", "https://api.openai.com/v1", true, openAiStream],
-      ["anthropic", "https://api.anthropic.com/v1", true, anthropicStream],
-      ["gemini", "https://generativelanguage.googleapis.com/v1beta", true, geminiStream],
-      ["ollama", "http://127.0.0.1:11434", false, ollamaStream],
-    ] as const
-  ).map(([name, defaultBaseUrl, requiresKey, stream]) => [
-    name,
-    { name, defaultBaseUrl, requiresKey, stream },
-  ]),
-);
+const originals = new Map<string, AgentProviderAdapter>();
+const adapters = new Map<string, AgentProviderAdapter>();
+const customOrder: string[] = [];
+const replacedBuiltins = new Set<string>();
+
+for (const adapter of [
+  { name: "openai", defaultBaseUrl: "https://api.openai.com/v1", requiresKey: true, stream: openAiStream },
+  { name: "anthropic", defaultBaseUrl: "https://api.anthropic.com/v1", requiresKey: true, stream: anthropicStream },
+  {
+    name: "gemini",
+    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    requiresKey: true,
+    stream: geminiStream,
+  },
+  { name: "ollama", defaultBaseUrl: "http://127.0.0.1:11434", requiresKey: false, stream: ollamaStream },
+] satisfies AgentProviderAdapter[]) {
+  originals.set(adapter.name, adapter);
+  adapters.set(adapter.name, adapter);
+}
+
+/** Store an adapter by name. The same name replaces the previous adapter, including a built-in. */
+export function registerProvider(adapter: AgentProviderAdapter): void {
+  if (isBuiltinName(adapter.name)) {
+    if (matchesOriginal(adapter)) replacedBuiltins.delete(adapter.name);
+    else replacedBuiltins.add(adapter.name);
+  } else if (!adapters.has(adapter.name)) {
+    customOrder.push(adapter.name);
+  }
+  adapters.set(adapter.name, adapter);
+}
+
+/** Built-ins that were not replaced, then other names in registration order. */
+export function listProviders(): readonly string[] {
+  const head = builtinNames.filter((name) => adapters.has(name) && !replacedBuiltins.has(name));
+  return [...head, ...customOrder];
+}
 
 /** Build a fetch client. Unknown names and missing cloud keys throw before any request. */
 export function createProvider(options: CreateProviderOptions): AgentProvider {
@@ -47,20 +66,40 @@ export function createProvider(options: CreateProviderOptions): AgentProvider {
   const baseUrl = (options.baseUrl?.trim() || adapter.defaultBaseUrl).replace(/\/+$/, "");
   const key = apiKey !== undefined && apiKey.length > 0 ? apiKey : undefined;
 
-  function context(): ProviderContext {
-    return { model: options.model, apiKey: key, baseUrl, fetchImpl: resolveFetch(options.fetch) };
+  function context(request: AgentModelRequest): AgentProviderContext {
+    return {
+      model: options.model,
+      apiKey: key,
+      baseUrl,
+      fetch: resolveFetch(options.fetch),
+      signal: request.signal,
+    };
   }
 
   return {
     name: adapter.name,
     model: options.model,
     stream(request: AgentModelRequest): AsyncIterable<AgentModelChunk> {
-      return adapter.stream(request, context());
+      return adapter.stream(request, context(request));
     },
     async complete(request: AgentModelRequest): Promise<AgentModelResult> {
-      return joinChunks(adapter.stream(request, context()));
+      return joinChunks(adapter.stream(request, context(request)));
     },
   };
+}
+
+function isBuiltinName(name: string): boolean {
+  return (builtinNames as readonly string[]).includes(name);
+}
+
+function matchesOriginal(adapter: AgentProviderAdapter): boolean {
+  const original = originals.get(adapter.name);
+  if (original === undefined) return false;
+  return (
+    adapter.stream === original.stream &&
+    adapter.defaultBaseUrl === original.defaultBaseUrl &&
+    adapter.requiresKey === original.requiresKey
+  );
 }
 
 function resolveFetch(override: typeof fetch | undefined): typeof fetch {

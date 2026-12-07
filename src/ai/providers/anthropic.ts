@@ -17,8 +17,8 @@ export async function* anthropicStream(
       "anthropic-version": "2023-06-01",
     },
     body: anthropicBody(request, context.model),
-    fetchImpl: context.fetchImpl,
-    signal: request.signal,
+    fetchImpl: context.fetch,
+    signal: request.signal ?? context.signal,
     apiKey: context.apiKey,
   });
   const tools = new Map<number, ToolBlock>();

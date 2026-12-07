@@ -13,8 +13,8 @@ export async function* geminiStream(
     url: `${context.baseUrl}/models/${model}:streamGenerateContent?alt=sse&key=${key}`,
     headers: {},
     body: geminiBody(request),
-    fetchImpl: context.fetchImpl,
-    signal: request.signal,
+    fetchImpl: context.fetch,
+    signal: request.signal ?? context.signal,
     apiKey: context.apiKey,
   });
   for await (const data of readSseData(response, context.apiKey)) {

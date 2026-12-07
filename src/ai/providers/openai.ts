@@ -13,8 +13,8 @@ export async function* openAiStream(
     url: `${context.baseUrl}/chat/completions`,
     headers: { authorization: `Bearer ${context.apiKey ?? ""}` },
     body: openAiBody(request, context.model),
-    fetchImpl: context.fetchImpl,
-    signal: request.signal,
+    fetchImpl: context.fetch,
+    signal: request.signal ?? context.signal,
     apiKey: context.apiKey,
   });
   const pending = new Map<number, PendingTool>();

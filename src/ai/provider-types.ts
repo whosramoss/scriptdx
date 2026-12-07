@@ -61,3 +61,20 @@ export type CreateProviderOptions = {
   baseUrl?: string;
   fetch?: typeof fetch;
 };
+
+/** Transport for one provider call. The key stays here, never in an error message. */
+export type AgentProviderContext = {
+  model: string;
+  apiKey?: string;
+  baseUrl: string;
+  fetch: typeof fetch;
+  signal?: AbortSignal;
+};
+
+/** Parser registered under a provider name. The registry is process-wide. */
+export type AgentProviderAdapter = {
+  name: string;
+  defaultBaseUrl: string;
+  requiresKey: boolean;
+  stream(request: AgentModelRequest, context: AgentProviderContext): AsyncIterable<AgentModelChunk>;
+};

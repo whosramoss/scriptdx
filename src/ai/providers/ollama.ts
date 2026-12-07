@@ -27,8 +27,8 @@ export async function* ollamaStream(
     url: `${context.baseUrl}/api/chat`,
     headers: {},
     body,
-    fetchImpl: context.fetchImpl,
-    signal: request.signal,
+    fetchImpl: context.fetch,
+    signal: request.signal ?? context.signal,
     apiKey: context.apiKey,
   });
   for await (const line of readNdjson(response, context.apiKey)) {
