@@ -94,6 +94,8 @@ export type AgentEvent = {
   detail?: string;
 };
 
+export type AgentStreamChunks = Iterable<string> | AsyncIterable<string>;
+
 export type AgentUI = {
   start(message: string): void;
   progress(message: string): void;
@@ -101,7 +103,7 @@ export type AgentUI = {
   complete(summary?: AgentSummary): void;
   tool(name: string, update: ToolUpdate): void;
   write(chunk: string): void;
-  stream(chunks: AsyncIterable<string>): Promise<void>;
+  stream(chunks: AgentStreamChunks): Promise<void>;
   run(
     provider: AgentProvider,
     request: AgentModelRequest,

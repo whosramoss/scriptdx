@@ -82,7 +82,7 @@ describe("provider response limits", () => {
     const fetchImpl: typeof fetch = (_input, init) =>
       new Promise((_resolve, reject) => {
         const signal = init?.signal;
-        if (signal === undefined) {
+        if (signal == null) {
           reject(new Error("missing signal"));
           return;
         }

@@ -29,6 +29,7 @@ export type {
   AgentScore,
   AgentSession,
   AgentSessionOptions,
+  AgentStreamChunks,
   AgentSummary,
   AgentThemeName,
   AgentUI,

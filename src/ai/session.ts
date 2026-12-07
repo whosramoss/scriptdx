@@ -24,6 +24,7 @@ import type {
   AgentScore,
   AgentSession,
   AgentSessionOptions,
+  AgentStreamChunks,
   AgentSummary,
   AgentUI,
   AgentUIOptions,
@@ -292,7 +293,7 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         agent.response += stripTerminalControls(chunk);
         if (tty) redraw();
       },
-      async stream(chunks: AsyncIterable<string>): Promise<void> {
+      async stream(chunks: AgentStreamChunks): Promise<void> {
         agent.pendingStream = "";
         for await (const chunk of chunks) {
           const text = stripTerminalControls(chunk);
