@@ -22,6 +22,7 @@ export async function postJson(call: ProviderCall): Promise<Response> {
       method: "POST",
       headers: { "content-type": "application/json", ...call.headers },
       body: JSON.stringify(call.body),
+      redirect: "error",
       signal,
     });
   } catch (error) {

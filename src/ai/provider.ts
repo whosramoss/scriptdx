@@ -15,6 +15,9 @@ import { ollamaStream } from "./providers/ollama.js";
 import { openAiStream } from "./providers/openai.js";
 
 const builtinNames = ["openai", "anthropic", "gemini", "ollama"] as const;
+const loopbackHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+const allowedPaths = new Set(["/", "/v1", "/openai/v1", "/v1beta"]);
+const baseUrlMessage = "Provider baseUrl must be https, or http on localhost.";
 
 const originals = new Map<string, AgentProviderAdapter>();
 const adapters = new Map<string, AgentProviderAdapter>();
@@ -60,7 +63,7 @@ export function createProvider(options: CreateProviderOptions): AgentProvider {
   if (adapter.requiresKey && (apiKey === undefined || apiKey.length === 0)) {
     throw new AgentProviderError(`Missing API key for ${adapter.name}.`);
   }
-  const baseUrl = (options.baseUrl?.trim() || adapter.defaultBaseUrl).replace(/\/+$/, "");
+  const baseUrl = assertBaseUrl(options.baseUrl?.trim() || adapter.defaultBaseUrl);
   const key = apiKey !== undefined && apiKey.length > 0 ? apiKey : undefined;
 
   function context(request: AgentModelRequest): AgentProviderContext {
@@ -83,6 +86,33 @@ export function createProvider(options: CreateProviderOptions): AgentProvider {
       return joinChunks(adapter.stream(request, context(request)));
     },
   };
+}
+
+export function assertBaseUrl(value: string): string {
+  if (pathHasDotSegment(value)) throw new AgentProviderError(baseUrlMessage);
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new AgentProviderError(baseUrlMessage);
+  }
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
+  const open =
+    !url.username &&
+    !url.password &&
+    !url.search &&
+    !url.hash &&
+    allowedPaths.has(path) &&
+    (url.protocol === "https:" || (url.protocol === "http:" && loopbackHosts.has(url.hostname)));
+  if (!open) throw new AgentProviderError(baseUrlMessage);
+  return path === "/" ? url.origin : `${url.origin}${path}`;
+}
+
+function pathHasDotSegment(value: string): boolean {
+  const authority = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i.exec(value);
+  const rest = authority === null ? value : value.slice(authority[0].length);
+  const path = rest.split(/[?#]/)[0] ?? "";
+  return path.split("/").some((segment) => segment === ".." || segment.toLowerCase() === "%2e%2e");
 }
 
 function isBuiltinName(name: string): boolean {
