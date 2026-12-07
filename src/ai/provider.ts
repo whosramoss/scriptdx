@@ -25,20 +25,41 @@ const customOrder: string[] = [];
 const replacedBuiltins = new Set<string>();
 
 for (const adapter of [
-  { name: "openai", defaultBaseUrl: "https://api.openai.com/v1", requiresKey: true, stream: openAiStream },
-  { name: "anthropic", defaultBaseUrl: "https://api.anthropic.com/v1", requiresKey: true, stream: anthropicStream },
+  {
+    name: "openai",
+    defaultBaseUrl: "https://api.openai.com/v1",
+    requiresKey: true,
+    stream: openAiStream,
+  },
+  {
+    name: "anthropic",
+    defaultBaseUrl: "https://api.anthropic.com/v1",
+    requiresKey: true,
+    stream: anthropicStream,
+  },
   {
     name: "gemini",
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     requiresKey: true,
     stream: geminiStream,
   },
-  { name: "ollama", defaultBaseUrl: "http://127.0.0.1:11434", requiresKey: false, stream: ollamaStream },
+  {
+    name: "ollama",
+    defaultBaseUrl: "http://127.0.0.1:11434",
+    requiresKey: false,
+    stream: ollamaStream,
+  },
 ] satisfies AgentProviderAdapter[]) {
   originals.set(adapter.name, adapter);
   adapters.set(adapter.name, adapter);
 }
 
+/**
+ * Registers an adapter on the process-wide map. A session does not keep its own copy.
+ * The same name replaces the previous adapter, including a built-in.
+ * A test that replaces a built-in registers the original adapter again
+ * (`name`, `defaultBaseUrl`, `requiresKey`, and `stream`) before another test in the process runs.
+ */
 export function registerProvider(adapter: AgentProviderAdapter): void {
   if (isBuiltinName(adapter.name)) {
     if (matchesOriginal(adapter)) replacedBuiltins.delete(adapter.name);
@@ -50,7 +71,9 @@ export function registerProvider(adapter: AgentProviderAdapter): void {
 }
 
 export function listProviders(): readonly string[] {
-  const head = builtinNames.filter((name) => adapters.has(name) && !replacedBuiltins.has(name));
+  const head = builtinNames.filter(
+    (name) => adapters.has(name) && !replacedBuiltins.has(name),
+  );
   return [...head, ...customOrder];
 }
 
@@ -63,7 +86,9 @@ export function createProvider(options: CreateProviderOptions): AgentProvider {
   if (adapter.requiresKey && (apiKey === undefined || apiKey.length === 0)) {
     throw new AgentProviderError(`Missing API key for ${adapter.name}.`);
   }
-  const baseUrl = assertBaseUrl(options.baseUrl?.trim() || adapter.defaultBaseUrl);
+  const baseUrl = assertBaseUrl(
+    options.baseUrl?.trim() || adapter.defaultBaseUrl,
+  );
   const key = apiKey !== undefined && apiKey.length > 0 ? apiKey : undefined;
 
   function context(request: AgentModelRequest): AgentProviderContext {
@@ -96,14 +121,16 @@ export function assertBaseUrl(value: string): string {
   } catch {
     throw new AgentProviderError(baseUrlMessage);
   }
-  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
+  const path =
+    url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
   const open =
     !url.username &&
     !url.password &&
     !url.search &&
     !url.hash &&
     allowedPaths.has(path) &&
-    (url.protocol === "https:" || (url.protocol === "http:" && loopbackHosts.has(url.hostname)));
+    (url.protocol === "https:" ||
+      (url.protocol === "http:" && loopbackHosts.has(url.hostname)));
   if (!open) throw new AgentProviderError(baseUrlMessage);
   return path === "/" ? url.origin : `${url.origin}${path}`;
 }
@@ -112,7 +139,9 @@ function pathHasDotSegment(value: string): boolean {
   const authority = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i.exec(value);
   const rest = authority === null ? value : value.slice(authority[0].length);
   const path = rest.split(/[?#]/)[0] ?? "";
-  return path.split("/").some((segment) => segment === ".." || segment.toLowerCase() === "%2e%2e");
+  return path
+    .split("/")
+    .some((segment) => segment === ".." || segment.toLowerCase() === "%2e%2e");
 }
 
 function isBuiltinName(name: string): boolean {
@@ -137,7 +166,9 @@ function resolveFetch(override: typeof fetch | undefined): typeof fetch {
   return impl;
 }
 
-async function joinChunks(chunks: AsyncIterable<AgentModelChunk>): Promise<AgentModelResult> {
+async function joinChunks(
+  chunks: AsyncIterable<AgentModelChunk>,
+): Promise<AgentModelResult> {
   let text = "";
   let reasoning = "";
   const toolCalls: AgentModelResult["toolCalls"] = [];
@@ -145,7 +176,8 @@ async function joinChunks(chunks: AsyncIterable<AgentModelChunk>): Promise<Agent
   for await (const chunk of chunks) {
     if (chunk.kind === "text") text += chunk.text;
     else if (chunk.kind === "reasoning") reasoning += chunk.text;
-    else if (chunk.kind === "tool_call") toolCalls.push({ name: chunk.name, args: chunk.args });
+    else if (chunk.kind === "tool_call")
+      toolCalls.push({ name: chunk.name, args: chunk.args });
     else tokens = chunk.tokens;
   }
   const result: AgentModelResult = { text, toolCalls };

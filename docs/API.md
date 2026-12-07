@@ -283,6 +283,14 @@ Prints `showScriptTitle` to stdout.
 
 ---
 
+## AI providers
+
+Import from `scriptdx/ai`.
+
+`registerProvider(adapter)` writes the process-wide adapter map. A session does not keep its own copy. The same `name` replaces the previous adapter, including the built-ins `openai`, `anthropic`, `gemini`, and `ollama`. `createProvider` and `listProviders` read that map.
+
+A test that replaces a built-in registers the original adapter again before another test in the same process runs. Pass the original `name`, `defaultBaseUrl`, `requiresKey`, and `stream` (`openAiCompatibleStream` for OpenAI). A custom name stays registered for the rest of the process.
+
 ## Types exported
 
 - `LoggerColor` — keyof `styles`
