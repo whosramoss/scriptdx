@@ -212,6 +212,63 @@ describe("agent.run", () => {
     expect(agent.timeline().some((event) => event.kind === "complete")).toBe(false);
   });
 
+  it("paints a provider chunk without terminal escapes and keeps the colored banner", async () => {
+    setColorEnabled(true);
+    const chunks: string[] = [];
+    const agent = createAgentUI({
+      name: "Documentation Agent",
+      stream: mockStream(chunks, true),
+    });
+    const content = "\u001b[2Aforjado\u001b]0;x\u0007";
+    const body = `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`;
+    const provider = createProvider({
+      provider: "openai",
+      model: "gpt-4o",
+      apiKey: "secret-key",
+      fetch: () => Promise.resolve(new Response(body, { status: 200 })),
+    });
+    await agent.run(provider, { messages: [{ role: "user", content: "hi" }] });
+    const frame = chunks.at(-1) ?? "";
+    const lines = frame.split("\n");
+    expect(lines[0]).toBe("\u001b[1;36m✦\u001b[0m SCRIPTDX AI");
+    expect(frame).toContain("forjado");
+    expect(frame).not.toContain("\u001b[2A");
+    expect(frame).not.toContain("\u001b]0;");
+  });
+
+  it("does not complete the block when the provider body exceeds 5242880 bytes", async () => {
+    setColorEnabled(false);
+    const chunks: string[] = [];
+    const agent = createAgentUI({
+      name: "Documentation Agent",
+      theme: "minimal",
+      stream: mockStream(chunks),
+    });
+    const piece = new Uint8Array(1024 * 1024);
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls <= 5) controller.enqueue(piece);
+        else controller.enqueue(new TextEncoder().encode("LEAKED-BODY"));
+      },
+    });
+    const provider = createProvider({
+      provider: "openai",
+      model: "gpt-4o",
+      apiKey: "secret-key",
+      fetch: () => Promise.resolve(new Response(body, { status: 200 })),
+    });
+    const error = await agent
+      .run(provider, { messages: [{ role: "user", content: "hi" }] })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AgentProviderError);
+    expect(error instanceof Error ? error.message : "").toBe("Provider response exceeds 5242880 bytes.");
+    expect(error instanceof Error ? error.message : "").not.toContain("LEAKED-BODY");
+    expect(text(chunks)).not.toContain("LEAKED-BODY");
+    expect(agent.timeline().some((event) => event.kind === "complete")).toBe(false);
+  });
+
   it("waits for the whole stream before painting text when stream is false", async () => {
     setColorEnabled(false);
     const chunks: string[] = [];

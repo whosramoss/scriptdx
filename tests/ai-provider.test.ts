@@ -190,6 +190,7 @@ describe("provider adapters", () => {
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse",
     );
     expect(headersOf(recorded.calls[0])["x-goog-api-key"]).toBe("secret-key");
+    expect(recorded.calls[0]?.url).not.toContain("key=");
     expect(recorded.calls[0]?.url).not.toContain("secret-key");
     expect(bodyOf(recorded.calls[0]).contents).toEqual([{ role: "model", parts: [{ text: "done" }] }]);
     expect(result).toEqual({
@@ -242,6 +243,53 @@ describe("provider adapters", () => {
       toolCalls: [{ name: "file_search", args: { query: "auth" } }],
       tokens: { input: 1, output: 2 },
     });
+  });
+
+  it("rejects a bad baseUrl before fetch and calls the fixed provider paths", async () => {
+    const message = "Provider baseUrl must be https, or http on localhost.";
+    const blocked = ["http://10.0.0.5", "file:///etc/passwd", "http://127.0.0.1:11434@evil.example"];
+    for (const baseUrl of blocked) {
+      let called = false;
+      const fetchImpl: typeof fetch = () => {
+        called = true;
+        return Promise.resolve(new Response(""));
+      };
+      const error = await Promise.resolve()
+        .then(() =>
+          createProvider({
+            provider: "openai",
+            model: "gpt-4o",
+            apiKey: "secret-key",
+            baseUrl,
+            fetch: fetchImpl,
+          }).complete({ messages: [{ role: "user", content: "hi" }] }),
+        )
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(AgentProviderError);
+      expect(error instanceof Error ? error.message : "").toBe(message);
+      expect(error instanceof Error ? error.message : "").not.toContain("passwd");
+      expect(error instanceof Error ? error.message : "").not.toContain("evil.example");
+      expect(called).toBe(false);
+    }
+
+    const groq = recordingFetch("data: [DONE]\n\n");
+    await createProvider({
+      provider: "openai",
+      model: "gpt-4o",
+      apiKey: "secret-key",
+      baseUrl: "https://api.groq.com/openai/v1",
+      fetch: groq.fetch,
+    }).complete({ messages: [{ role: "user", content: "hi" }] });
+    expect(groq.calls[0]?.url).toBe("https://api.groq.com/openai/v1/chat/completions");
+
+    const ollama = recordingFetch('{"done":true}\n');
+    await createProvider({
+      provider: "ollama",
+      model: "llama3.1",
+      baseUrl: "http://127.0.0.1:11434",
+      fetch: ollama.fetch,
+    }).complete({ messages: [{ role: "user", content: "hi" }] });
+    expect(ollama.calls[0]?.url).toBe("http://127.0.0.1:11434/api/chat");
   });
 
   it("reports HTTP status without the response body", async () => {
