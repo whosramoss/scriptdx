@@ -19,12 +19,29 @@ export type AgentPricing = {
   outputPerMillion: number;
 };
 
+/** One built-in model rate. An estimate, not a provider invoice. */
+export type ModelRate = {
+  id: string;
+  currency: "USD";
+  inputPerMillion: number;
+  outputPerMillion: number;
+};
+
 /** Options shared by a session. `stream` defaults to stdout. */
 export type AgentSessionOptions = {
   theme?: AgentThemeName;
   stream?: NodeJS.WritableStream;
+  /** Wins over {@link AgentSessionOptions.model} for every agent that does not pass its own pricing. */
   pricing?: AgentPricing;
+  /** Built-in rate id used when `pricing` is omitted. Exact, case-sensitive match. */
+  model?: string;
   input?: NodeJS.ReadableStream;
+};
+
+/** Per-agent rate. `pricing` wins over `model`. Both win over the session values. */
+export type AgentOwnOptions = {
+  model?: string;
+  pricing?: AgentPricing;
 };
 
 /** Options for {@link createAgentUI}. */
@@ -90,5 +107,5 @@ export type AgentUI = {
 
 /** Owns the screen and vends one {@link AgentUI} per name. */
 export type AgentSession = {
-  agent(name: string): AgentUI;
+  agent(name: string, own?: AgentOwnOptions): AgentUI;
 };

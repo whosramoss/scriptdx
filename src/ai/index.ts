@@ -1,8 +1,10 @@
+export { lookupModelRate, modelRates } from "./pricing.js";
 export { createAgentSession, createAgentUI } from "./session.js";
 export type {
   AgentEvent,
   AgentEventKind,
   AgentOutput,
+  AgentOwnOptions,
   AgentPricing,
   AgentSchema,
   AgentSession,
@@ -11,6 +13,7 @@ export type {
   AgentThemeName,
   AgentUI,
   AgentUIOptions,
+  ModelRate,
   TokenUsage,
   ToolStatus,
   ToolUpdate,

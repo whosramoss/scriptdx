@@ -2,6 +2,7 @@ import { createInterface } from "node:readline/promises";
 import { highlightJson } from "../json.js";
 import { getOutputStream } from "../output.js";
 import { showTable } from "../table.js";
+import { resolveAgentPricing } from "./pricing.js";
 import {
   formatArgLines,
   formatCount,
@@ -16,6 +17,7 @@ import type {
   AgentEvent,
   AgentEventKind,
   AgentOutput,
+  AgentOwnOptions,
   AgentSession,
   AgentSessionOptions,
   AgentSummary,
@@ -179,7 +181,7 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
     writeRaw(`Tools: ${formatCount(agent.tools.size)}`);
   }
 
-  function bind(name: string): AgentUI {
+  function bind(name: string, own?: AgentOwnOptions): AgentUI {
     const agent = record(name);
 
     return {
@@ -197,7 +199,8 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         finishLive(agent);
         agent.closed = true;
         if (summary?.tokens) {
-          for (const line of formatTokenBlock(summary.tokens, options.pricing)) {
+          const pricing = resolveAgentPricing(options, own);
+          for (const line of formatTokenBlock(summary.tokens, pricing)) {
             agent.lines.push(line);
             if (!tty) writeLine(agent, line);
           }
@@ -319,12 +322,13 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
   }
 
   return {
-    agent(name: string): AgentUI {
-      return bind(name);
+    agent(name: string, own?: AgentOwnOptions): AgentUI {
+      return bind(name, own);
     },
   };
 }
 
 export function createAgentUI(options: AgentUIOptions): AgentUI {
-  return createAgentSession(options).agent(options.name);
+  const { name, model, pricing, ...sessionOptions } = options;
+  return createAgentSession(sessionOptions).agent(name, { model, pricing });
 }
