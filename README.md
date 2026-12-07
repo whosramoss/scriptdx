@@ -101,7 +101,7 @@ const result = await agent.run(provider, {
 
 `createAgentSession` shares one stream across agents. `createAgentGraph` runs nodes and paints `→` when a node hands off along an edge you declared. `maxHandoffs` defaults to 8. `approve` asks `y/n` and returns `false` when stdin is not a TTY. It does not run the action.
 
-See **[docs/API.md](https://github.com/whosramoss/scriptdx/blob/main/docs/API.md)** for the toolkit reference. Agent types ship from `scriptdx/ai`.
+See **[docs/API.md](https://github.com/whosramoss/scriptdx/blob/main/docs/API.md)** for the toolkit and **[docs/ai.md](https://github.com/whosramoss/scriptdx/blob/main/docs/ai.md)** for `scriptdx/ai`. The tutorial menu includes **View Agent Runtime**.
 
 ## CLI toolkit
 

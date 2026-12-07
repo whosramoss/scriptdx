@@ -1,9 +1,10 @@
 # scriptdx API Reference
 
-Terminal toolkit for colorful logs, loading effects, tables, steps, and CLI output. Logger, loading, and menu helpers write to `process.stdout` by default. `createSpinner` and the `runStep` spinner write to `process.stderr` unless a `stream` is provided. Pass `{ stream }` to redirect any of these writers.
+Terminal toolkit for colorful logs, loading effects, tables, steps, and CLI output, plus an opt-in agent runtime on `scriptdx/ai`. Logger, loading, and menu helpers write to `process.stdout` by default. `createSpinner` and the `runStep` spinner write to `process.stderr` unless a `stream` is provided. Pass `{ stream }` to redirect any of these writers.
 
 ```ts
 import { logSuccess, runStep, showTable } from "scriptdx";
+import { createAgentUI } from "scriptdx/ai";
 ```
 
 Requires **Node.js 18+**. See [README.md](https://github.com/whosramoss/scriptdx/blob/main/docs/README.md) for runnable examples.
@@ -283,13 +284,9 @@ Prints `showScriptTitle` to stdout.
 
 ---
 
-## AI providers
+## AI runtime
 
-Import from `scriptdx/ai`.
-
-`registerProvider(adapter)` writes the process-wide adapter map. A session does not keep its own copy. The same `name` replaces the previous adapter, including the built-ins `openai`, `anthropic`, `gemini`, and `ollama`. `createProvider` and `listProviders` read that map.
-
-A test that replaces a built-in registers the original adapter again before another test in the same process runs. Pass the original `name`, `defaultBaseUrl`, `requiresKey`, and `stream` (`openAiCompatibleStream` for OpenAI). A custom name stays registered for the rest of the process.
+The agent block, providers, graph, and `evaluate` are documented in [ai.md](./ai.md). Import them from `scriptdx/ai`. The main entry does not reexport them. The tutorial paints this with an injected `fetch` (`npm run tutorial`, “View Agent Runtime”).
 
 ## Types exported
 
@@ -317,3 +314,4 @@ A test that replaces a built-in registers the original adapter again before anot
 - `ToolValidationResult`
 - `LoadingOptions`, `LinearLoadingOptions`
 - `Platform`
+- From `scriptdx/ai`: `AgentUI`, `AgentSession`, `AgentEvent`, `AgentEventKind`, `AgentOutput`, `AgentSchema`, `AgentCheck`, `AgentScore`, `AgentPricing`, `ModelRate`, `TokenUsage`, `ToolUpdate`, `ToolStatus`, `AgentProvider`, `AgentProviderAdapter`, `AgentModelRequest`, `AgentModelResult`, `AgentModelChunk`, `AgentMessage`, `AgentToolCall`, `AgentToolSpec`, `CreateProviderOptions`, `AgentGraph`, `AgentNode`, `AgentHandoff`, `AgentProviderError`, `AgentGraphError`
