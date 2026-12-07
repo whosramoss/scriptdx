@@ -1,7 +1,7 @@
 {
   "name": "scriptdx",
   "version": "2.0.0",
-  "description": "A terminal toolkit for colorful logs, loading effects, tables, retries, and developer-friendly CLI output.",
+  "description": "AI Agent Runtime Experience for the terminal.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -54,7 +54,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "validate": "npm run typecheck && npm run lint && npm run test",
-    "tutorial": "npm run validate && npx tsx docs/example.ts"
+    "tutorial": "npm run validate && npm run build && npx tsx docs/example.ts"
   },
   "keywords": [
     "ansi",
