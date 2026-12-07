@@ -77,6 +77,7 @@ export type AgentOutput = {
 export type AgentEventKind =
   | "start"
   | "progress"
+  | "reasoning"
   | "tool"
   | "stream"
   | "output"
@@ -96,6 +97,7 @@ export type AgentEvent = {
 export type AgentUI = {
   start(message: string): void;
   progress(message: string): void;
+  reason(text: string): void;
   complete(summary?: AgentSummary): void;
   tool(name: string, update: ToolUpdate): void;
   write(chunk: string): void;

@@ -195,6 +195,16 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         pushEvent(agent, "progress", message);
         setLive(agent, message);
       },
+      reason(text: string): void {
+        if (text.length === 0) return;
+        pushEvent(agent, "reasoning", "reasoning", text);
+        for (const part of text.split("\n")) {
+          const line = `${glyph("·", "lightCyan")} ${part}`;
+          agent.lines.push(line);
+          if (!tty) writeLine(agent, line);
+        }
+        if (tty) redraw();
+      },
       complete(summary?: AgentSummary): void {
         finishLive(agent);
         agent.closed = true;
