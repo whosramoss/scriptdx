@@ -7,11 +7,10 @@ export async function* geminiStream(
   request: AgentModelRequest,
   context: ProviderContext,
 ): AsyncGenerator<AgentModelChunk> {
-  const key = encodeURIComponent(context.apiKey ?? "");
   const model = encodeURIComponent(context.model);
   const response = await postJson({
-    url: `${context.baseUrl}/models/${model}:streamGenerateContent?alt=sse&key=${key}`,
-    headers: {},
+    url: `${context.baseUrl}/models/${model}:streamGenerateContent?alt=sse`,
+    headers: context.apiKey ? { "x-goog-api-key": context.apiKey } : {},
     body: geminiBody(request),
     fetchImpl: context.fetch,
     signal: request.signal ?? context.signal,

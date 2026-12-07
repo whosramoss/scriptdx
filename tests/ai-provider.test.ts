@@ -187,8 +187,10 @@ describe("provider adapters", () => {
       fetch: recorded.fetch,
     }).complete({ messages: [{ role: "assistant", content: "done" }] });
     expect(recorded.calls[0]?.url).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=secret-key",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse",
     );
+    expect(headersOf(recorded.calls[0])["x-goog-api-key"]).toBe("secret-key");
+    expect(recorded.calls[0]?.url).not.toContain("secret-key");
     expect(bodyOf(recorded.calls[0]).contents).toEqual([{ role: "model", parts: [{ text: "done" }] }]);
     expect(result).toEqual({
       text: "Hi",
