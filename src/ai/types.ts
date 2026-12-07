@@ -84,6 +84,7 @@ export type AgentEventKind =
   | "stream"
   | "output"
   | "approval"
+  | "handoff"
   | "complete";
 
 /** One timeline entry. `at` is milliseconds since the agent's first `start`. */

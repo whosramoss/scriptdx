@@ -49,6 +49,28 @@ function nowMs(): number {
   return Date.now();
 }
 
+type HandoffSink = {
+  name: string;
+  event(label: string, detail?: string): void;
+  paint(toName: string, detail?: string): void;
+};
+
+const handoffSinks = new WeakMap<AgentUI, HandoffSink>();
+
+/** Record one passage on both timelines and paint the arrow on the source block. */
+export function recordAgentHandoff(from: AgentUI, to: AgentUI, reason?: string): void {
+  const source = handoffSinks.get(from);
+  const target = handoffSinks.get(to);
+  if (source === undefined || target === undefined) {
+    throw new Error("Handoff agents are not part of a session.");
+  }
+  const label = `${source.name} → ${target.name}`;
+  const detail = reason === undefined || reason.length === 0 ? undefined : reason;
+  source.event(label, detail);
+  target.event(label, detail);
+  source.paint(target.name, detail);
+}
+
 export function createAgentSession(options: AgentSessionOptions = {}): AgentSession {
   const stream = getOutputStream(options, process.stdout);
   const tty = isWriteTty(stream);
@@ -92,7 +114,9 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
     label: string,
     detail?: string,
   ): void {
-    agent.events.push({ at: at(agent), agent: agent.name, kind, label, detail });
+    const event: AgentEvent = { at: at(agent), agent: agent.name, kind, label };
+    if (detail !== undefined) event.detail = detail;
+    agent.events.push(event);
   }
 
   function prefix(agent: AgentRecord, text: string): string {
@@ -377,6 +401,26 @@ export function createAgentSession(options: AgentSessionOptions = {}): AgentSess
         return allowed;
       },
     };
+    handoffSinks.set(ui, {
+      name: agent.name,
+      event(label: string, detail?: string): void {
+        pushEvent(agent, "handoff", label, detail);
+      },
+      paint(toName: string, detail?: string): void {
+        const lines = [`${glyph("→", "lightCyan")} ${toName}`];
+        if (detail !== undefined) lines.push(`  ${detail}`);
+        lines.push("");
+        agent.lines.push(...lines);
+        if (tty) {
+          redraw();
+          return;
+        }
+        for (const line of lines) {
+          if (line.length === 0) writeRaw("");
+          else writeLine(agent, line);
+        }
+      },
+    });
     return ui;
   }
 

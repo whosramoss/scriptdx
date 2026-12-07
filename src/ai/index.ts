@@ -2,7 +2,9 @@ export { lookupModelRate, modelRates } from "./pricing.js";
 export { AgentProviderError } from "./provider-error.js";
 export { createProvider, listProviders, registerProvider } from "./provider.js";
 export { openAiStream as openAiCompatibleStream } from "./providers/openai.js";
+export { AgentGraphError, createAgentGraph } from "./graph.js";
 export { createAgentSession, createAgentUI } from "./session.js";
+export type { AgentGraph, AgentHandoff, AgentNode, AgentNodeResult } from "./graph.js";
 export type {
   AgentMessage,
   AgentModelChunk,
