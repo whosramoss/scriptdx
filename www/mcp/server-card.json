@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
+  "version": "1.0",
+  "protocolVersion": "2025-06-18",
+  "name": "com.whosramoss/scriptdx",
+  "serverInfo": {
+    "name": "scriptdx",
+    "title": "scriptdx",
+    "version": "2.1.0"
+  },
+  "description": "Read the public scriptdx site pages and llms.txt.",
+  "websiteUrl": "https://scriptdx.whosramoss.com/",
+  "documentationUrl": "https://github.com/whosramoss/scriptdx/blob/main/docs/ai.md",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://scriptdx.whosramoss.com/mcp"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://scriptdx.whosramoss.com/mcp",
+      "supportedProtocolVersions": ["2025-06-18"]
+    }
+  ],
+  "capabilities": {
+    "tools": {},
+    "resources": {}
+  },
+  "authentication": {
+    "required": false
+  }
+}
