@@ -19,6 +19,8 @@ export default tseslint.config(
       globals: {
         document: "readonly",
         window: "readonly",
+        navigator: "readonly",
+        NodeFilter: "readonly",
         requestAnimationFrame: "readonly",
       },
     },
