@@ -1,0 +1,21 @@
+# scriptdx
+
+> scriptdx paints agent activity, tools, streaming, tokens, and cost in the terminal. The CLI toolkit stays on the main entry.
+
+scriptdx is a Node.js package by Gabriel Ramos. Version 2.1.0 adds `scriptdx/ai`. The main entry stays the logger, spinner, table, and the rest of the toolkit.
+
+## Pages
+
+- [Home](https://scriptdx.whosramoss.com/): Product overview, agent runtime, CLI toolkit, and install.
+- [About](https://scriptdx.whosramoss.com/about.md): What scriptdx is and who publishes it.
+- [Contact](https://scriptdx.whosramoss.com/contact.md): GitHub issues and project profiles.
+- [Terms](https://scriptdx.whosramoss.com/terms.md): MIT license and use of the site.
+- [Markdown home](https://scriptdx.whosramoss.com/index.md): Markdown version of the homepage.
+- [Toolkit docs](https://github.com/whosramoss/scriptdx/blob/main/docs/API.md): Main entry API.
+- [Agent docs](https://github.com/whosramoss/scriptdx/blob/main/docs/ai.md): `scriptdx/ai` API.
+- [GitHub](https://github.com/whosramoss/scriptdx): Source.
+- [Npm](https://www.npmjs.com/package/scriptdx): Package.
+
+## Optional
+
+- [MCP server card](https://scriptdx.whosramoss.com/.well-known/mcp/server-card.json): Discovery document for the read-only MCP endpoint.
